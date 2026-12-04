@@ -1,0 +1,89 @@
+---
+
+- name: Add node to the existing cluster
+  run_once: true
+  delegate_to: "{{ join_control }}"
+  vars:
+    join_existing: >-
+      {{ groups[patroni_create_inventory_group]
+         | difference([patroni_create_node_to_add]) }}
+    join_control: "{{ join_existing | first }}"
+    join_ip: "{{ hostvars[patroni_create_node_to_add].ansible_host }}"
+    join_peer: "https://{{ join_ip }}:2380"
+    join_rest: "https://{{ hostvars[join_control].ansible_host }}:8008"
+
+    join_etcdctl:
+      - /usr/bin/etcdctl
+      - --endpoints=https://{{ hostvars[join_control].ansible_host }}:2379
+      - --cacert=/etc/pki/ca-trust/source/anchors/patroni-intra-ca.crt
+      - --cert={{ patroni_create_vars_etcd_ssl }}/etcd-{{ join_control }}.crt
+      - --key={{ patroni_create_vars_etcd_ssl }}/etcd-{{ join_control }}.key
+      - --dial-timeout=5s
+      - --command-timeout=10s
+
+  module_defaults:
+    ansible.builtin.uri:
+      client_cert: "{{ patroni_create_vars_patroni_ssl }}/patroni-{{ join_control }}.crt"
+      client_key: "{{ patroni_create_vars_patroni_ssl }}/patroni-{{ join_control }}.key"
+      ca_path: /etc/pki/ca-trust/source/anchors/patroni-intra-ca.crt
+      validate_certs: true
+      return_content: true
+      status_code: 200
+      use_proxy: false
+
+  block:
+    - name: Read current Patroni configuration
+      ansible.builtin.uri:
+        url: "{{ join_rest }}/config"
+      register: patroni_playbook_join_config
+      no_log: true
+
+    - name: Allow connections from the new node
+      ansible.builtin.uri:
+        url: "{{ join_rest }}/config"
+        method: PATCH
+        body_format: json
+        body:
+          postgresql:
+            pg_hba: >-
+              {{ (patroni_playbook_join_config.json.postgresql.pg_hba + [
+                'hostssl replication replicator ' ~ join_ip ~ '/32 scram-sha-256',
+                'hostssl postgres postgres ' ~ join_ip ~ '/32 scram-sha-256'
+              ]) | unique(case_sensitive=True) | list }}
+      changed_when: true
+      no_log: true
+
+    - name: Read current etcd members
+      ansible.builtin.command:
+        argv: "{{ join_etcdctl + ['member', 'list', '--write-out=json'] }}"
+      register: patroni_playbook_join_members
+      changed_when: false
+
+    - name: Register the new etcd member
+      ansible.builtin.command:
+        argv: >-
+          {{ join_etcdctl + [
+            'member', 'add', patroni_create_node_to_add,
+            '--peer-urls=' ~ join_peer
+          ] }}
+      when: >-
+        (patroni_playbook_join_members.stdout | from_json).members
+        | selectattr('peerURLs', 'contains', join_peer)
+        | list | length == 0
+      changed_when: true
+
+    - name: Start etcd on the new node
+      ansible.builtin.systemd_service:
+        name: etcd
+        enabled: true
+        state: started
+      delegate_to: "{{ patroni_create_node_to_add }}"
+
+    - name: Wait for healthy etcd cluster
+      ansible.builtin.command:
+        argv: "{{ join_etcdctl + ['endpoint', 'health', '--cluster'] }}"
+      register: patroni_playbook_join_health
+      until: patroni_playbook_join_health.rc == 0
+      retries: 30
+      delay: 5
+      changed_when: false

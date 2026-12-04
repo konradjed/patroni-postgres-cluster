@@ -125,7 +125,15 @@ patroni_create_alloy_include_exporter_metrics: true
 patroni_create_alloy_scrape_interval: 15s
 patroni_create_alloy_remote_write_url:
 
+# ==============================================================================
+# ADD NODE MODE
+# ==============================================================================
+patroni_create_add_node: false
+patroni_create_node_to_add: pg3
 
+# ==============================================================================
+# RECOVERY MODE
+# ==============================================================================
 patroni_create_recovery_mode: false
 # Set only one recovery target below. If both values are set,
 # patroni_create_recovery_backup_id takes precedence.

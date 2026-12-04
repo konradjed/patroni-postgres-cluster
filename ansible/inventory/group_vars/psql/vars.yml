@@ -1,2 +1,0 @@
-patroni_create_cluster_name: postgres_cluster
-patroni_create_inventory_group: psql

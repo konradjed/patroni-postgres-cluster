@@ -9,7 +9,7 @@ heartbeat-interval: {{ patroni_create_etcd_heartbeat_interval }}
 election-timeout: {{ patroni_create_etcd_election_timeout }}
 
 initial-cluster-token: {{ patroni_create_pg_token }}
-initial-cluster-state: new
+initial-cluster-state: {{ 'existing' if (patroni_create_add_node | bool) else 'new' }}
 initial-cluster: {% for host in groups[patroni_create_inventory_group] %}{{ host }}=https://{{ hostvars[host].ansible_host }}:2380{% if not loop.last %},{% endif %}{% endfor +%}
 
 initial-advertise-peer-urls: https://{{ ansible_host }}:2380

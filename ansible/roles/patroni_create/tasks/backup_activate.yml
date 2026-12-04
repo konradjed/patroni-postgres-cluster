@@ -5,6 +5,9 @@
     name: percona-patroni
     state: started
     enabled: true
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == (patroni_create_node_to_add | default(''))
 
 - name: Check leadership before creating the stanza
   ansible.builtin.command: /usr/local/lib/patroni/leader-gate
@@ -14,17 +17,18 @@
   until: patroni_playbook_stanza_gate.rc != 2
   retries: 60
   delay: 2
+  when: not (patroni_create_add_node | bool)
 
 - name: Create stanza
   ansible.builtin.command: >-
     /usr/bin/pgbackrest --stanza={{ patroni_create_cluster_name }} --no-online stanza-create
   become_user: postgres
   changed_when: false
-  when: patroni_playbook_stanza_gate.rc == 0
+  when: (patroni_playbook_stanza_gate.rc | default(-1)) == 0 and not (patroni_create_add_node | bool)
 
 - name: Check the repository
   ansible.builtin.command: >-
     /usr/bin/pgbackrest --stanza={{ patroni_create_cluster_name }} check
   become_user: postgres
   changed_when: false
-  when: patroni_playbook_stanza_gate.rc == 0
+  when: (patroni_playbook_stanza_gate.rc | default(-1)) == 0 and not (patroni_create_add_node | bool)

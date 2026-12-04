@@ -43,6 +43,26 @@
       You turned on the encryption opt for backup, but didn't set encryption key.
       Please set patroni_create_pgbackrest_encryption_cipher_pass using Ansible Vault
 
+- name: Validate node selected for addition
+  ansible.builtin.assert:
+    that:
+      - patroni_create_node_to_add | default('') | length > 0
+      - patroni_create_node_to_add in groups[patroni_create_inventory_group]
+    fail_msg: "This node is not part of the inventory group {{ patroni_create_inventory_group }}."
+  when: patroni_create_add_node | bool
+  run_once: true
+
+- name: Verify add-node mode is not combined with wipe or recovery
+  ansible.builtin.assert:
+    that:
+      - not (patroni_create_wipe_existing_cluster | bool)
+      - not (patroni_create_recovery_mode | bool)
+    fail_msg: >-
+      patroni_create_add_node cannot be combined with
+      patroni_create_wipe_existing_cluster or patroni_create_recovery_mode.
+      Disable wipe and recovery when adding a node.
+  when: patroni_create_add_node | bool
+
 - name: Recovery preflight
   when: patroni_create_recovery_mode | bool
   block:

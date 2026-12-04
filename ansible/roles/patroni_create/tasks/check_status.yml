@@ -20,6 +20,7 @@
     client_key: "{{ patroni_create_vars_patroni_ssl }}/patroni-{{ inventory_hostname }}.key"
     ca_path: /etc/pki/ca-trust/source/anchors/patroni-intra-ca.crt
     validate_certs: true
+    use_proxy: false
   register: patroni_playbook_cluster
   run_once: true
   until:
@@ -50,6 +51,19 @@
     - inventory_hostname == patroni_create_recovery_node
     - patroni_create_recovery_mode | bool
   changed_when: true
+
+- name: Restart backup timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - patroni-full-backup.timer
+    - patroni-incre-backup.timer
+    - patroni-pgdump.timer
+  when: >-
+    (patroni_create_add_node | bool)
+    and
+    (inventory_hostname != (patroni_create_node_to_add | default('')))
 
 - name: Enable and start the backup timers
   ansible.builtin.systemd_service:

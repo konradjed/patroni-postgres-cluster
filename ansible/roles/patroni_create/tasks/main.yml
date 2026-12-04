@@ -5,6 +5,9 @@
 # Validate required secrets and the supported operating system
 - name: Preflight
   ansible.builtin.include_tasks: preflight.yml
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == patroni_create_node_to_add
 
 # When explicitly enabled, remove the existing Patroni DCS entry and local
 # PostgreSQL, WAL archive, and etcd data before rebuilding the cluster.
@@ -15,6 +18,9 @@
 # package-provided services that must not manage the cluster directly.
 - name: Prepare system
   ansible.builtin.include_tasks: prepare_hosts.yml
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == (patroni_create_node_to_add | default(''))
 
 # Apply the default-deny host firewall policy and allow only management,
 # application, and inter-node cluster traffic.
@@ -25,21 +31,35 @@
 # etcd cluster used as Patroni's distributed configuration store.
 - name: Configure Etcd
   ansible.builtin.include_tasks: etcd.yml
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == patroni_create_node_to_add
 
 # Install PostgreSQL and Patroni TLS material, configuration, watchdog rules,
 # and the custom Patroni systemd service.
 - name: Configure Patroni cluster
   ansible.builtin.include_tasks: patroni.yml
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == patroni_create_node_to_add
 
 # Configure the encrypted NetApp pgBackRest repository, helper programs,
 # logical dump configuration, and systemd backup units.
-- name: Configure pgBackRest
+- name: Configure backup
   ansible.builtin.include_tasks: backup_config.yml
+  when: >-
+    not (patroni_create_add_node | bool)
+    or inventory_hostname == (patroni_create_node_to_add | default(''))
+
+- name: Add new node to the cluster
+  ansible.builtin.include_tasks: add_node.yml
+  when: (patroni_create_add_node | bool)
 
 # During a normal deployment, start Patroni and verify that the configured
 # pgBackRest stanza is accessible from the cluster leader.
 - name: Start Patroni and validate the pgBackRest stanza
-  when: not (patroni_create_recovery_mode | bool)
+  when: >-
+    not (patroni_create_recovery_mode | bool)
   ansible.builtin.include_tasks: backup_activate.yml
 
 # In recovery mode, restore the selected backup on one node, promote it through
@@ -56,7 +76,10 @@
 # Configure Alloy on Patroni nodes when monitoring integration is enabled.
 - name: Configure Alloy
   ansible.builtin.include_tasks: alloy.yml
-  when: patroni_create_enable_alloy
+  when: >-
+    (not (patroni_create_add_node | bool) and (patroni_create_enable_alloy | bool))
+    or
+    ((patroni_create_add_node | bool) and (patroni_create_enable_alloy | bool) and (inventory_hostname == (patroni_create_node_to_add | default(''))))
 
 - name: Mark run as successful
   ansible.builtin.set_fact:

@@ -71,6 +71,7 @@
     name: etcd
     state: started
     enabled: true
+  when: not (patroni_create_add_node | bool)
 
 - name: Check etcd cluster health
   ansible.builtin.command: |
@@ -87,3 +88,4 @@
   delay: 5
   changed_when: false
   run_once: true
+  when: not (patroni_create_add_node | bool)

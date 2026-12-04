@@ -1,0 +1,21 @@
+- name: Prepare Patroni cluster
+  hosts: psql
+  become: true
+  any_errors_fatal: true
+  vars:
+    patroni_create_s3_bucket_name: patroni-bucket
+    patroni_create_s3_region: eu-central-1
+    minio_alias: patroni
+    patroni_create_management_cidr: "192.168.172.1/32"
+    patroni_create_app_cidrs:
+      - 192.168.172.1/32
+      - 192.168.172.150/32
+    patroni_create_enable_alloy: false
+    patroni_create_cluster_name: postgres_cluster
+    patroni_create_inventory_group: psql
+    patroni_create_pg_hba_additional:
+      - { type: "hostssl", database: "test", user: "test", address: "192.168.22.3/32", method: "scram-sha-256" }
+    patroni_create_add_node: true
+    patroni_create_node_to_add: pg3
+  roles:
+    - role: patroni_create
