@@ -1,0 +1,12 @@
+[Unit]
+Description=Run full backup for mysql using xtrabackup
+
+[Timer]
+OnBootSec={{ mysql_bris_on_boot_full_backup }}
+OnUnitActiveSec={{ mysql_bris_interval_full_backup }}
+Unit=mysql-backup.service
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

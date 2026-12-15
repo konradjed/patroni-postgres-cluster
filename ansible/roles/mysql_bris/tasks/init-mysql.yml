@@ -1,0 +1,147 @@
+---
+- name: Initialize application database and backup accounts
+  when: not ansible_check_mode
+  block:
+    - name: Read temporary MySQL root password
+      become: true
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/awk
+          - >-
+            /A temporary password is generated for root@localhost: / {
+              password = $NF
+            }
+            END {
+              if (password == "") exit 1;
+              print password
+            }
+          - /var/log/mysqld.log
+      register: mysql_bris_playbook_temporary_password
+      changed_when: false
+      no_log: true
+
+    - name: Create temporary MySQL administrator option file
+      ansible.builtin.tempfile:
+        state: file
+        prefix: mysql-bris-init-
+        suffix: .cnf
+      register: mysql_bris_playbook_init_credentials
+      changed_when: false
+
+    - name: Write initial MySQL administrator credentials
+      ansible.builtin.copy:
+        dest: "{{ mysql_bris_playbook_init_credentials.path }}"
+        content: |
+          [client]
+          user=root
+          password="{{ mysql_bris_playbook_temporary_password.stdout | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
+        owner: root
+        group: root
+        mode: '0600'
+      changed_when: false
+      no_log: true
+      diff: false
+
+    - name: Set MySQL root password
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - --connect-expired-password
+          - --batch
+          - --binary-mode
+        stdin: >-
+          ALTER USER 'root'@'localhost'
+          IDENTIFIED BY '{{ mysql_bris_root_user_pass | replace('\\', '\\\\') | replace("'", "''") }}';
+      register: mysql_bris_playbook_root_password_change
+      changed_when: mysql_bris_playbook_root_password_change.rc == 0
+      failed_when: false
+      no_log: true
+
+    - name: Notify that MySQL root password was changed
+      ansible.builtin.debug:
+        msg: "MySQL root password changed."
+      when: mysql_bris_playbook_root_password_change.rc == 0
+
+
+    - name: Write configured MySQL administrator credentials
+      ansible.builtin.copy:
+        dest: "{{ mysql_bris_playbook_init_credentials.path }}"
+        content: |
+          [client]
+          user=root
+          password="{{ mysql_bris_root_user_pass | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
+        owner: root
+        group: root
+        mode: '0600'
+      changed_when: false
+      no_log: true
+      diff: false
+
+    - name: Apply MySQL database and account SQL
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - --default-character-set=utf8mb4
+          - --batch
+          - --binary-mode
+        stdin: "{{ lookup('ansible.builtin.template', 'config-files/appdb.sql.j2') }}"
+      changed_when: true
+      no_log: true
+      diff: false
+
+    - name: Check whether the BRIS database contains tables
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - "--database={{ mysql_bris_init_db }}"
+          - --batch
+          - --skip-column-names
+        stdin: |
+          SELECT COUNT(*)
+          FROM information_schema.tables
+          WHERE table_schema = DATABASE()
+            AND table_type = 'BASE TABLE';
+      register: mysql_bris_playbook_bris_tables
+      changed_when: false
+
+    - name: Apply MySQL Bris scripts
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - --default-character-set=utf8mb4
+          - --batch
+          - --binary-mode
+          - "--database={{ mysql_bris_init_db }}"
+        stdin: "{{ lookup('ansible.builtin.file', 'bris/' ~ item) }}"
+      loop:
+        - "mysql-{{ mysql_bris_sql_bris_init_script_version }}.ddl"
+        - "mysql-{{ mysql_bris_sql_bris_init_script_version }}-data.ddl"
+      changed_when: true
+      when: (mysql_bris_playbook_bris_tables.stdout | trim | int) == 0
+      no_log: true
+      diff: false
+
+  always:
+    - name: Remove temporary MySQL administrator credentials
+      ansible.builtin.file:
+        path: "{{ mysql_bris_playbook_init_credentials.path }}"
+        state: absent
+      when: mysql_bris_playbook_init_credentials.path is defined
+      changed_when: false
+      no_log: true

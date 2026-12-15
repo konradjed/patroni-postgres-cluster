@@ -1,0 +1,33 @@
+logging {
+  level = "{{ mysql_bris_alloy_logging_level }}"
+}
+
+prometheus.exporter.unix "node" {
+  include_exporter_metrics = {{ mysql_bris_alloy_include_exporter_metrics | bool | lower }}
+  enable_collectors = ["systemd"]
+  disable_collectors = ["mdadm"]
+  systemd {
+    enable_restarts = true
+    start_time = true
+    unit_include = "^(mysql|alloy)\\.service$"
+  }
+}
+
+prometheus.scrape "node" {
+  targets = array.concat(
+    prometheus.exporter.unix.node.targets,
+    [{ job = "alloy", __address__ = "127.0.0.1:12345" }],
+  )
+  scrape_interval = "{{ mysql_bris_alloy_scrape_interval }}"
+  forward_to = [prometheus.remote_write.metrics.receiver]
+}
+
+prometheus.remote_write "metrics" {
+  external_labels = {
+    cluster  = "None",
+    node = "mysql-bris",
+  }
+  endpoint {
+    url = "{{ mysql_bris_alloy_remote_write_url }}"
+  }
+}

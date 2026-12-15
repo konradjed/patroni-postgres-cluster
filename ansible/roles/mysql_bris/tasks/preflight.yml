@@ -1,0 +1,27 @@
+---
+
+- name: Verify supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Rocky'
+      - ansible_facts['distribution_major_version'] == '9'
+      - ansible_facts['service_mgr'] == 'systemd'
+    fail_msg: >-
+      Unsupported system.
+      This role requires Rocky Linux 9 with systemd.
+    success_msg: "Supported system: Rocky Linux 9 with systemd."
+
+- name: Verify required secret variables are non-empty
+  ansible.builtin.assert:
+    that:
+      - mysql_bris_root_user_pass | default('', true) | string | trim | length > 0
+      - mysql_bris_additional_user_pass | default('', true) | string | trim | length > 0
+      - mysql_bris_migration_user_pass | default('', true) | string | trim | length > 0
+      - mysql_bris_s3_access_key | default('', true) | string | trim | length > 0
+      - mysql_bris_s3_secret | default('', true) | string | trim | length > 0
+      - mysql_bris_backup_password | default('', true) | string | trim | length > 0
+      - mysql_bris_dumper_password | default('', true) | string | trim | length > 0
+    fail_msg: >-
+      A required secret variable is undefined, empty, or contains only whitespace.
+      Check the failed assertion and provide the value through Ansible Vault.
+    success_msg: "All checked secret variables are set and non-empty."

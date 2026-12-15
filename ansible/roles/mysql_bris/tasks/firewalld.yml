@@ -1,0 +1,85 @@
+---
+
+- name: Create mysql zone
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    state: present
+    permanent: true
+
+- name: Set default-deny
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    target: DROP
+    state: present
+    permanent: true
+    immediate: false
+
+- name: Reload firewalld
+  ansible.builtin.command: firewall-cmd --reload
+
+# Must be allowed before the source binding, otherwise SSH from patroni_create_subnet can be rejected
+- name: Allow SSH in mysql zone
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ mysql_bris_management_cidr }}"
+      service name="ssh" accept
+    state: enabled
+    permanent: true
+    immediate: true
+
+- name: Allow MySQL management in mysql zone
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ mysql_bris_management_cidr }}"
+      port port="3306" protocol="tcp" accept
+    state: enabled
+    permanent: true
+    immediate: true
+  
+- name: Allow on access to Alloy UI
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ mysql_bris_management_cidr }}"
+      port port="12345" protocol="tcp" accept
+    state: enabled
+    permanent: true
+    immediate: true
+  when:
+    - mysql_bris_enable_alloy
+    - mysql_bris_enable_alloy_ui
+    - mysql_bris_management_cidr | length > 0
+
+- name: Allow on access to MySQL by other services
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ item }}"
+      port port="3306" protocol="tcp" accept
+    state: enabled
+    permanent: true
+    immediate: true
+  loop: "{{ mysql_bris_services_cidrs }}"
+
+- name: Allow on access to MySQL by migration
+  ansible.posix.firewalld:
+    zone: "{{ mysql_bris_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ item }}"
+      port port="3306" protocol="tcp" accept
+    state: enabled
+    permanent: true
+    immediate: true
+  loop: "{{ mysql_bris_migration_cidrs }}"
+
+- name: Check default zone
+  ansible.builtin.command: firewall-cmd --get-default-zone
+  register: mysql_bris_playbook_default_zone
+  changed_when: false
+
+- name: Set default zone
+  ansible.builtin.command: firewall-cmd --set-default-zone={{ mysql_bris_firewall_zone }}
+  when: mysql_bris_playbook_default_zone.stdout | trim != mysql_bris_firewall_zone
+  changed_when: true

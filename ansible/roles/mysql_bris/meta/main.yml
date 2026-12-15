@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT-0
+galaxy_info:
+  author: Konrad Je
+  description: Create MySQL Database
+  company: ERS
+  license: license (BSD-3-Clause, MIT)
+  min_ansible_version: 2.20.1
+  role_name: initialize_mysql_database_instance
+  galaxy_tags: [mysql]
+  platforms:
+    - name: Rocky
+      versions:
+        - "9.2"
+dependencies: []

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT-0
+---
+# vars file for patroni
+#MySQL config (+TLS)
+mysql_bris_vars_main_config_dir: /etc/mysql
+mysql_bris_vars_config_file: "{{ mysql_bris_vars_main_config_dir }}/my.cnf"
+mysql_bris_vars_main_data_dir: /var/lib/mysql
+mysql_bris_vars_cert_dir: "{{ mysql_bris_vars_main_config_dir }}/tls"
+# Backup config
+mysql_bris_vars_backup_config_dir: /etc/xtrabackup
+mysql_bris_vars_backup_config_file: "{{ mysql_bris_vars_backup_config_dir }}/xtrabackup.cnf"
+mysql_bris_vars_backup_target_dir: /var/lib/xtrabackup
+mysql_bris_vars_backup_target_dir_logs: "{{ mysql_bris_vars_backup_target_dir }}/logs"
+mysql_bris_vars_backup_target_dir_tmp: "{{ mysql_bris_vars_backup_target_dir }}/tmp"
+mysql_bris_vars_backup_target_dir_meta: "{{ mysql_bris_vars_backup_target_dir }}/metadata"
+# Dumps config
+mysql_bris_vars_dump_data_dir: /var/lib/mysql-backup/dumps
+mysql_bris_vars_dump_config_dir: /etc/mysql-backup
+mysql_bris_vars_dump_config_file: "{{ mysql_bris_vars_dump_config_dir }}/config.yaml"
+mysql_bris_vars_mysql_backup_version: 1.5.0
+mysql_bris_vars_mysql_backup_version_checksum: "sha256:42fa1064b8e77184c62d62c834e6a46f0606885e1ef65e87916219648788ecaa"
+# Alloy configuration directories
+mysql_bris_vars_alloy_config_dir: /etc/alloy

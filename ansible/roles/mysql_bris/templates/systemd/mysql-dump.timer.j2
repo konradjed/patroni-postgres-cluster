@@ -1,0 +1,12 @@
+[Unit]
+Description=Run MySQL dump
+
+[Timer]
+OnBootSec={{ mysql_bris_on_boot_dump }}
+OnUnitActiveSec={{ mysql_bris_interval_dump }}
+Unit=mysql-dump.service
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

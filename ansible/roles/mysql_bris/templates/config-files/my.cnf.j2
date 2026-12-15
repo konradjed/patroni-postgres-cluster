@@ -1,0 +1,21 @@
+[mysqld]
+datadir={{ mysql_bris_vars_main_data_dir }}
+
+port={{ mysql_bris_mysql_port }}
+bind_address={{ mysql_bris_bind_address }}
+max_connections={{ mysql_bris_max_connections }}
+
+ssl_ca={{ mysql_bris_vars_cert_dir }}/ca.pem
+ssl_cert={{ mysql_bris_vars_cert_dir }}/server-cert.pem
+ssl_key={{ mysql_bris_vars_cert_dir }}/server-key.pem
+require_secure_transport=ON
+
+innodb_flush_log_at_trx_commit={{ mysql_bris_innodb_flush_log_at_trx_commit }}
+sync_binlog={{ mysql_bris_sync_binlog }}
+binlog_expire_logs_seconds={{ mysql_bris_binlog_expire_logs_seconds }}
+
+log_error=/var/log/mysqld.log
+log_output=FILE
+slow_query_log={{ mysql_bris_slow_query_log | bool | ternary('ON', 'OFF') }}
+slow_query_log_file=/var/log/mysql/mysql-slow.log
+long_query_time={{ mysql_bris_long_query_time }}
