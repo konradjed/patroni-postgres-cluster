@@ -11,8 +11,10 @@ mysql_bris_migration_cidrs:
 
 # MySQL init
 mysql_bris_root_user_pass:
-mysql_bris_init_db: testdb
-mysql_bris_additional_user_name: usertest
+mysql_bris_init_db: brisdb
+mysql_bris_additional_user_name: brisuser
+# The version must match the mysql-<version>.ddl and mysql-<version>-data.ddl files in files/bris/.
+mysql_bris_sql_bris_init_script_version: 5.2.2
 mysql_bris_additional_user_pass:
 mysql_bris_additional_user_host: 192.168.172.1
 mysql_bris_migration_user_name: migrationuser

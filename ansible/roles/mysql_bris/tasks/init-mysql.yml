@@ -97,6 +97,46 @@
       no_log: true
       diff: false
 
+    - name: Check whether the BRIS database contains tables
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - "--database={{ mysql_bris_init_db }}"
+          - --batch
+          - --skip-column-names
+        stdin: |
+          SELECT COUNT(*)
+          FROM information_schema.tables
+          WHERE table_schema = DATABASE()
+            AND table_type = 'BASE TABLE';
+      register: mysql_bris_playbook_bris_tables
+      changed_when: false
+
+    - name: Apply MySQL Bris scripts
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mysql
+          - "--defaults-file={{ mysql_bris_playbook_init_credentials.path }}"
+          - --no-login-paths
+          - --protocol=SOCKET
+          - --socket=/var/lib/mysql/mysql.sock
+          - --default-character-set=utf8mb4
+          - --batch
+          - --binary-mode
+          - "--database={{ mysql_bris_init_db }}"
+        stdin: "{{ lookup('ansible.builtin.file', 'bris/' ~ item) }}"
+      loop:
+        - "mysql-{{ mysql_bris_sql_bris_init_script_version }}.ddl"
+        - "mysql-{{ mysql_bris_sql_bris_init_script_version }}-data.ddl"
+      changed_when: true
+      when: (mysql_bris_playbook_bris_tables.stdout | trim | int) == 0
+      no_log: true
+      diff: false
+
   always:
     - name: Remove temporary MySQL administrator credentials
       ansible.builtin.file:
