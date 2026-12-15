@@ -1,0 +1,52 @@
+{% set database = mysql_bris_init_db | replace('`', '``') %}
+{% set database_pattern = database | replace('\\', '\\\\') | replace('_', '\\_') | replace('%', '\\%') %}
+
+SET @mysql_bris_original_sql_mode = @@SESSION.sql_mode;
+SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'NO_BACKSLASH_ESCAPES');
+
+CREATE DATABASE IF NOT EXISTS `{{ database }}`
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE USER IF NOT EXISTS '{{ mysql_bris_additional_user_name | replace("'", "''") }}'@'{{ mysql_bris_additional_user_host | replace("'", "''") }}'
+  IDENTIFIED BY '{{ mysql_bris_additional_user_pass | replace("'", "''") }}' REQUIRE SSL;
+ALTER USER '{{ mysql_bris_additional_user_name | replace("'", "''") }}'@'{{ mysql_bris_additional_user_host | replace("'", "''") }}'
+  IDENTIFIED BY '{{ mysql_bris_additional_user_pass | replace("'", "''") }}' REQUIRE SSL;
+
+CREATE USER IF NOT EXISTS '{{ mysql_bris_migration_user_name | replace("'", "''") }}'@'{{ mysql_bris_migration_user_host | replace("'", "''") }}'
+  IDENTIFIED BY '{{ mysql_bris_migration_user_pass | replace("'", "''") }}' REQUIRE SSL;
+ALTER USER '{{ mysql_bris_migration_user_name | replace("'", "''") }}'@'{{ mysql_bris_migration_user_host | replace("'", "''") }}'
+  IDENTIFIED BY '{{ mysql_bris_migration_user_pass | replace("'", "''") }}' REQUIRE SSL;
+
+
+GRANT ALL PRIVILEGES ON `{{ database_pattern }}`.*
+  TO '{{ mysql_bris_additional_user_name | replace("'", "''") }}'@'{{ mysql_bris_additional_user_host | replace("'", "''") }}';
+GRANT ALL PRIVILEGES ON `{{ database_pattern }}`.*
+  TO '{{ mysql_bris_migration_user_name | replace("'", "''") }}'@'{{ mysql_bris_migration_user_host | replace("'", "''") }}';
+
+{% for host in ['localhost', '127.0.0.1'] %}
+CREATE USER IF NOT EXISTS '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}'
+  IDENTIFIED BY '{{ mysql_bris_backup_password | replace("'", "''") }}' REQUIRE NONE;
+ALTER USER '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}'
+  IDENTIFIED BY '{{ mysql_bris_backup_password | replace("'", "''") }}' REQUIRE NONE;
+
+GRANT BACKUP_ADMIN, PROCESS, RELOAD, LOCK TABLES, REPLICATION CLIENT
+  ON *.* TO '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}';
+GRANT SELECT ON performance_schema.log_status
+  TO '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}';
+GRANT SELECT ON performance_schema.keyring_component_status
+  TO '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}';
+GRANT SELECT ON performance_schema.replication_group_members
+  TO '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}';
+GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON `{{ database_pattern }}`.*
+  TO '{{ mysql_bris_backup_user | replace("'", "''") }}'@'{{ host }}';
+{% endfor %}
+
+CREATE USER IF NOT EXISTS '{{ mysql_bris_dumper_user | replace("'", "''") }}'@'localhost'
+  IDENTIFIED BY '{{ mysql_bris_dumper_password | replace("'", "''") }}' REQUIRE NONE;
+ALTER USER '{{ mysql_bris_dumper_user | replace("'", "''") }}'@'localhost'
+  IDENTIFIED BY '{{ mysql_bris_dumper_password | replace("'", "''") }}' REQUIRE NONE;
+
+GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, BACKUP_ADMIN
+  ON *.* TO '{{ mysql_bris_dumper_user | replace("'", "''") }}'@'localhost';
+
+SET SESSION sql_mode = @mysql_bris_original_sql_mode;

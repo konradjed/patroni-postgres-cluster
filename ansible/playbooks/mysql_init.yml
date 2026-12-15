@@ -1,0 +1,9 @@
+---
+- name: Prepare Patroni cluster
+  hosts: mysql
+  become: true
+  any_errors_fatal: true
+  vars:
+    mysql_bris_example_var: "example"
+  roles:
+    - role: mysql_bris

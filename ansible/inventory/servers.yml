@@ -12,3 +12,7 @@ servers:
       hosts:
         minio1:
           ansible_host: 192.168.172.140
+    mysql:
+      hosts:
+        ms1:
+          ansible_host: 192.168.172.150

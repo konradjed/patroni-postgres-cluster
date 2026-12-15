@@ -1,0 +1,19 @@
+#SPDX-License-Identifier: MIT-0
+---
+# handlers file for mysql_bris
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Mysql service status
+  ansible.builtin.service_facts:
+  listen: "Mysql status"
+- name: Print Mysql status
+  ansible.builtin.debug:
+    msg: "Mysql status {{ ansible_facts.services['mysqld.service'].state }}"
+  listen: "Mysql status"
+
+- name: Restart Alloy
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: restarted

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+CONFIG="{{ mysql_bris_vars_backup_config_file }}"
+BACKUP_DIR="{{ mysql_bris_vars_backup_target_dir }}"
+METADATA_DIR="{{ mysql_bris_vars_backup_target_dir_meta }}"
+BACKUP_PREFIX="{{ mysql_bris_s3_backup_prefix | trim('/') }}"
+BUCKET="{{ mysql_bris_s3_bucket_name }}"
+KEEP_FULL={{ mysql_bris_backup_retention }}
+REGISTRY="$METADATA_DIR/full-backups.list"
+
+if [[ ! "$KEEP_FULL" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Backup retention must be a positive integer." >&2
+  exit 1
+fi
+
+mkdir -p "$METADATA_DIR"
+exec 9>"$METADATA_DIR/xtrabackup.lock"
+flock -x 9
+touch "$REGISTRY"
+
+TIMESTAMP=$(date +%Y%m%d%H%M%S%N)
+TARGET="$BACKUP_DIR/full/$TIMESTAMP"
+BACKUP_NAME="${BACKUP_PREFIX:+$BACKUP_PREFIX/}full/$TIMESTAMP"
+
+mkdir -p "$BACKUP_DIR/full"
+mkdir "$TARGET"
+
+echo "Taking a full backup to bucket $BUCKET."
+/usr/bin/xtrabackup \
+  --defaults-file="$CONFIG" \
+  --backup --stream=xbstream \
+  --target-dir="$TARGET" --extra-lsndir="$TARGET" \
+  | /usr/bin/xbcloud --defaults-file="$CONFIG" put "$BACKUP_NAME"
+
+test -s "$TARGET/xtrabackup_checkpoints"
+printf '%s\n' "$BACKUP_NAME" > "$TARGET/backup-name"
+
+cat "$REGISTRY" > "$REGISTRY.tmp"
+printf '%s\t%s\t%s\n' "$BUCKET" "$BACKUP_NAME" "$TARGET" >> "$REGISTRY.tmp"
+mv -f -- "$REGISTRY.tmp" "$REGISTRY"
+echo "Backup completed successfully."
+
+while (( $(wc -l < "$REGISTRY") > KEEP_FULL )); do
+  IFS=$'\t' read -r OLD_BUCKET OLD_NAME OLD_TARGET < "$REGISTRY"
+  OLD_TIMESTAMP="${OLD_NAME##*/}"
+
+  if [[ "$OLD_BUCKET" != "$BUCKET" || ! "$OLD_TIMESTAMP" =~ ^[0-9]{23}$ ||
+        "$OLD_NAME" != "${BACKUP_PREFIX:+$BACKUP_PREFIX/}full/$OLD_TIMESTAMP" ||
+        "$OLD_TARGET" != "$BACKUP_DIR/full/$OLD_TIMESTAMP" ]]; then
+    echo "Cannot prune: registry entry does not match the current backup configuration." >&2
+    exit 1
+  fi
+
+  echo "Removing old full backup: $OLD_NAME"
+  /usr/bin/xbcloud --defaults-file="$CONFIG" delete "$OLD_NAME"
+  rm -rf -- "$OLD_TARGET"
+  tail -n +2 "$REGISTRY" > "$REGISTRY.tmp"
+  mv -f -- "$REGISTRY.tmp" "$REGISTRY"
+done

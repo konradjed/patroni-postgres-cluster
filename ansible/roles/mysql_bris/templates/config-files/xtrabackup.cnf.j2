@@ -1,0 +1,23 @@
+[mysqld]
+datadir = {{ mysql_bris_vars_main_data_dir }}
+
+[xtrabackup]
+user = {{ mysql_bris_backup_user }}
+password = "{{ mysql_bris_backup_password | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
+host = 127.0.0.1
+port = {{ mysql_bris_mysql_port }}
+ssl-mode = VERIFY_IDENTITY
+ssl-ca={{ mysql_bris_vars_cert_dir }}/ca.pem
+tmpdir={{ mysql_bris_vars_backup_target_dir_tmp }}
+parallel={{ mysql_bris_backup_parallel }}
+
+[xbcloud]
+storage=s3
+s3-endpoint=https://{{ mysql_bris_s3_endpoint }}:{{ mysql_bris_s3_port }}
+s3-region={{ mysql_bris_s3_region }}
+s3-bucket={{ mysql_bris_s3_bucket_name }}
+s3-access-key="{{ mysql_bris_s3_access_key | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
+s3-secret-key="{{ mysql_bris_s3_secret | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
+s3-bucket-lookup=path
+s3-api-version=4
+parallel=2

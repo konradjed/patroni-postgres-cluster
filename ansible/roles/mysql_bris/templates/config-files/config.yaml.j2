@@ -1,0 +1,38 @@
+version: config.databack.io/v1
+kind: local
+spec:
+  logging: {{ mysql_bris_dump_logging_mode }}
+  dump:
+    safechars: true
+    noDatabaseName: false
+    skipExtendedInsert: false
+    schedule:
+      once: true
+    compression: gzip
+    compact: false
+    triggers: {{ mysql_bris_dump_triggers | bool }}
+    routines: {{ mysql_bris_dump_routines | bool }}
+    targets:
+      - s3
+      - file
+  prune:
+    retention: "7d"
+  targets:
+    s3:
+      type: s3
+      url: "s3://{{ mysql_bris_s3_bucket_name }}/{{ mysql_bris_s3_dump_prefix }}"
+      spec:
+        region: {{ mysql_bris_s3_region }}
+        endpoint: https://{{ mysql_bris_s3_endpoint }}:{{ mysql_bris_s3_port }}
+        pathStyle: true
+        accessKeyID: {{ mysql_bris_s3_access_key | to_json }}
+        secretAccessKey: {{ mysql_bris_s3_secret | to_json }}
+    file:
+      type: file
+      url: file://{{ mysql_bris_vars_dump_data_dir }}
+
+  database:
+    server: /var/lib/mysql/mysql.sock
+    credentials:
+      username: {{ mysql_bris_dumper_user | to_json }}
+      password: {{ mysql_bris_dumper_password | to_json }}

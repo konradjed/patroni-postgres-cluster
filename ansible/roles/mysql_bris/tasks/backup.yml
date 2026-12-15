@@ -1,0 +1,100 @@
+---
+
+# Xtrabackup configuration
+- name: Create Backup config directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ mysql_bris_vars_backup_config_dir }}"
+    owner: mysql
+    group: mysql
+    mode: '0750'
+
+- name: Create Backup config file
+  ansible.builtin.template:
+    src: config-files/xtrabackup.cnf.j2
+    dest: "{{ mysql_bris_vars_backup_config_file }}"
+    owner: mysql
+    group: mysql
+    mode: '0640'
+  no_log: true
+
+- name: Create Backup target directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ item }}"
+    owner: mysql
+    group: mysql
+    mode: '0700'
+  loop:
+    - "{{ mysql_bris_vars_backup_target_dir }}"
+    - "{{ mysql_bris_vars_backup_target_dir_logs }}"
+    - "{{ mysql_bris_vars_backup_target_dir_tmp }}"
+    - "{{ mysql_bris_vars_backup_target_dir_meta }}"
+
+- name: Create backup bin folder
+  ansible.builtin.file:
+    path: "/usr/local/lib/mysql-bris"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Copy backup bin files
+  ansible.builtin.template:
+    src: "bins/{{ item }}.j2"
+    dest: "/usr/local/lib/mysql-bris/{{ item }}"
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - run-xtrabackup
+    - run-mysqldump
+
+
+# databacker/mysql-backup configuration
+- name: Create mysql-backup directories
+  ansible.builtin.file:
+    state: directory
+    path: "{{ item }}"
+    owner: mysql
+    group: mysql
+    mode: '0700'
+  loop:
+    - "{{ mysql_bris_vars_dump_data_dir }}"
+    - "{{ mysql_bris_vars_dump_config_dir }}"
+
+- name: Copy config file
+  ansible.builtin.template:
+    src: config-files/config.yaml.j2
+    dest: "{{ mysql_bris_vars_dump_config_file }}"
+    mode: '0600'
+    owner: mysql
+    group: mysql
+  no_log: true
+  diff: false
+
+- name: Load timers to systemd
+  ansible.builtin.template:
+    src: "systemd/{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - mysql-backup.service
+    - mysql-dump.service
+    - mysql-dump.timer
+    - mysql-backup.timer
+  notify: Reload systemd
+
+- name: Apply pending handlers before continuing
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable MySQL backup timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - mysql-backup.timer
+    - mysql-dump.timer

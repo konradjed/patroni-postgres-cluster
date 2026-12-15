@@ -1,0 +1,72 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for mysql_bris
+mysql_bris_set_hostname: true
+mysql_bris_firewall_zone: mysql
+mysql_bris_management_cidr: 192.168.172.1/32
+mysql_bris_services_cidrs:
+  - 192.168.172.160/32
+mysql_bris_migration_cidrs:
+  - 192.168.172.140/32
+
+# MySQL init
+mysql_bris_root_user_pass:
+mysql_bris_init_db: testdb
+mysql_bris_additional_user_name: usertest
+mysql_bris_additional_user_pass:
+mysql_bris_additional_user_host: 192.168.172.1
+mysql_bris_migration_user_name: migrationuser
+mysql_bris_migration_user_pass:
+mysql_bris_migration_user_host: 192.168.172.1
+
+
+# MySQL settings
+mysql_bris_mysql_port: 3306
+mysql_bris_bind_address: 0.0.0.0
+mysql_bris_max_connections: 10
+
+mysql_bris_innodb_flush_log_at_trx_commit: 1
+mysql_bris_sync_binlog: 1
+mysql_bris_binlog_expire_logs_seconds: 604800
+
+mysql_bris_slow_query_log: true
+mysql_bris_long_query_time: 1
+
+# S3 Storage settings
+mysql_bris_s3_bucket_name: mysql-bucket
+mysql_bris_s3_endpoint: 192.168.172.140
+mysql_bris_s3_port: 9000
+mysql_bris_s3_region: eu-central-1
+mysql_bris_s3_backup_prefix: /xtrabackup
+mysql_bris_s3_dump_prefix: mysqldump
+mysql_bris_s3_access_key:
+mysql_bris_s3_secret:
+
+# Xtrabackup settings
+mysql_bris_on_boot_full_backup: 5m
+mysql_bris_interval_full_backup: 24h
+
+mysql_bris_backup_parallel: 2
+mysql_bris_backup_retention: 7
+
+mysql_bris_backup_user: backupuser
+mysql_bris_backup_password:
+
+# MySQL dump settings
+mysql_bris_on_boot_dump: 10m
+mysql_bris_interval_dump: 20m
+
+mysql_bris_dumper_user: dumper
+mysql_bris_dumper_password:
+
+mysql_bris_dump_logging_mode: info
+mysql_bris_dump_routines: true
+mysql_bris_dump_triggers: true
+
+# Alloy settings
+mysql_bris_enable_alloy: false
+mysql_bris_enable_alloy_ui: false
+mysql_bris_alloy_logging_level: info
+mysql_bris_alloy_include_exporter_metrics: true
+mysql_bris_alloy_scrape_interval: 15s
+mysql_bris_alloy_remote_write_url:

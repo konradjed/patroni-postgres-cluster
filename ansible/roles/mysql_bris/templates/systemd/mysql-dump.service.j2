@@ -1,0 +1,11 @@
+[Unit]
+Description=MySQL dump
+Requires=mysqld.service
+Wants=network-online.target
+After=network-online.target mysqld.service
+
+[Service]
+Type=oneshot
+User=mysql
+Group=mysql
+ExecStart=/usr/local/lib/mysql-bris/run-mysqldump

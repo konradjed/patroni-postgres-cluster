@@ -1,0 +1,73 @@
+---
+
+- name: Create MySQL config directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ mysql_bris_vars_main_config_dir }}"
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create MySQL TLS directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ mysql_bris_vars_cert_dir }}"
+    owner: root
+    group: mysql
+    mode: '0750'
+
+- name: Create MySQL data directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ mysql_bris_vars_main_data_dir }}"
+    owner: mysql
+    group: mysql
+    mode: '0750'
+
+- name: Copy MySQL config file
+  ansible.builtin.template:
+    src: config-files/my.cnf.j2
+    dest: "{{ mysql_bris_vars_config_file }}"
+    owner: root
+    group: mysql
+    mode: '0640'
+
+- name: Copy MySQL TLS certificates
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ mysql_bris_vars_cert_dir }}/{{ item.dest }}"
+    owner: root
+    group: mysql
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: "certs/ca/ca.crt", dest: "ca.pem", mode: '0644' }
+    - { src: "certs/mysql/server.crt", dest: "server-cert.pem", mode: '0644' }
+    - { src: "certs/mysql/server.key", dest: "server-key.pem", mode: '0640' }
+
+- name: Validate MySQL configuration
+  ansible.builtin.command:
+    argv:
+      - mysqld
+      - --validate-config
+      - --user=mysql
+  changed_when: false
+
+- name: Create additional MySQL log directory
+  ansible.builtin.file:
+    path: /var/log/mysql
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: '0750'
+    setype: mysqld_log_t
+
+- name: Start MySQL service
+  ansible.builtin.systemd:
+    name: mysqld
+    state: started
+    enabled: true
+    masked: false
+  notify: Mysql status
+
+- name: Apply pending handlers before continuing
+  ansible.builtin.meta: flush_handlers
