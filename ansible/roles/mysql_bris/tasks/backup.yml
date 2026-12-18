@@ -51,7 +51,7 @@
     - run-mysqldump
 
 
-# databacker/mysql-backup configuration
+# databacker/mysql-backup (mysqldumps) configuration
 - name: Create mysql-backup directories
   ansible.builtin.file:
     state: directory
@@ -67,6 +67,16 @@
   ansible.builtin.template:
     src: config-files/config.yaml.j2
     dest: "{{ mysql_bris_vars_dump_config_file }}"
+    mode: '0600'
+    owner: mysql
+    group: mysql
+  no_log: true
+  diff: false
+
+- name: Copy creds file
+  ansible.builtin.template:
+    src: config-files/.creds.s3.j2
+    dest: "{{ mysql_bris_vars_dump_creds_file }}"
     mode: '0600'
     owner: mysql
     group: mysql

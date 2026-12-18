@@ -1,3 +1,14 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-mysql-backup dump --config-file={{ mysql_bris_vars_dump_config_file }}
+set -a
+source {{ mysql_bris_vars_dump_creds_file }}
+set +a
+
+exec /usr/local/bin/mysql-backup dump \
+  --config-file={{ mysql_bris_vars_dump_config_file }} \
+  --target=s3://{{ mysql_bris_s3_bucket_name }}/{{ mysql_bris_s3_dump_prefix }} \
+  --target=file://{{ mysql_bris_vars_dump_data_dir }} \
+  --aws-endpoint-url={{ mysql_bris_s3_endpoint }} \
+  --aws-region={{ mysql_bris_s3_region }} \
+  --aws-path-style=true

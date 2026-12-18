@@ -14,7 +14,7 @@ mysql_bris_root_user_pass:
 mysql_bris_init_db: brisdb
 mysql_bris_additional_user_name: brisuser
 # The version must match the mysql-<version>.ddl and mysql-<version>-data.ddl files in files/bris/.
-mysql_bris_sql_bris_init_script_version: 5.2.2
+mysql_bris_sql_bris_init_script_version: 5.1.2
 mysql_bris_additional_user_pass:
 mysql_bris_additional_user_host: 192.168.172.1
 mysql_bris_migration_user_name: migrationuser
@@ -36,8 +36,7 @@ mysql_bris_long_query_time: 1
 
 # S3 Storage settings
 mysql_bris_s3_bucket_name: mysql-bucket
-mysql_bris_s3_endpoint: 192.168.172.140
-mysql_bris_s3_port: 9000
+mysql_bris_s3_endpoint: https://192.168.172.140:9000
 mysql_bris_s3_region: eu-central-1
 mysql_bris_s3_backup_prefix: /xtrabackup
 mysql_bris_s3_dump_prefix: mysqldump
@@ -61,6 +60,7 @@ mysql_bris_interval_dump: 20m
 mysql_bris_dumper_user: dumper
 mysql_bris_dumper_password:
 
+mysql_bris_dump_retention: 7d
 mysql_bris_dump_logging_mode: info
 mysql_bris_dump_routines: true
 mysql_bris_dump_triggers: true

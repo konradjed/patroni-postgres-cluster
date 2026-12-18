@@ -13,7 +13,7 @@ parallel={{ mysql_bris_backup_parallel }}
 
 [xbcloud]
 storage=s3
-s3-endpoint=https://{{ mysql_bris_s3_endpoint }}:{{ mysql_bris_s3_port }}
+s3-endpoint={{ mysql_bris_s3_endpoint }}
 s3-region={{ mysql_bris_s3_region }}
 s3-bucket={{ mysql_bris_s3_bucket_name }}
 s3-access-key="{{ mysql_bris_s3_access_key | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"

@@ -12,24 +12,8 @@ spec:
     compact: false
     triggers: {{ mysql_bris_dump_triggers | bool }}
     routines: {{ mysql_bris_dump_routines | bool }}
-    targets:
-      - s3
-      - file
   prune:
-    retention: "7d"
-  targets:
-    s3:
-      type: s3
-      url: "s3://{{ mysql_bris_s3_bucket_name }}/{{ mysql_bris_s3_dump_prefix }}"
-      spec:
-        region: {{ mysql_bris_s3_region }}
-        endpoint: https://{{ mysql_bris_s3_endpoint }}:{{ mysql_bris_s3_port }}
-        pathStyle: true
-        accessKeyID: {{ mysql_bris_s3_access_key | to_json }}
-        secretAccessKey: {{ mysql_bris_s3_secret | to_json }}
-    file:
-      type: file
-      url: file://{{ mysql_bris_vars_dump_data_dir }}
+    retention: "{{ mysql_bris_dump_retention }}"
 
   database:
     server: /var/lib/mysql/mysql.sock
